@@ -50,17 +50,17 @@ jobs:
       - name: Compute Checksums
         run: |
           cd target
-          sha256sum modern-agent-viewer.hpi > modern-agent-viewer.hpi.sha256
-          cat modern-agent-viewer.hpi.sha256
+          sha256sum agent-lens.hpi > agent-lens.hpi.sha256
+          cat agent-lens.hpi.sha256
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.vars.outputs.tag }}
-          name: Modern Agent Viewer ${{ steps.vars.outputs.tag }}
+          name: Agent Lens ${{ steps.vars.outputs.tag }}
           draft: false
           prerelease: false
           generate_release_notes: true
           files: |
-            target/modern-agent-viewer.hpi
-            target/modern-agent-viewer.hpi.sha256
+            target/agent-lens.hpi
+            target/agent-lens.hpi.sha256

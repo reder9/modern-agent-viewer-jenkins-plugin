@@ -10,12 +10,12 @@
     </parent>
 
     <groupId>io.jenkins.plugins</groupId>
-    <artifactId>modern-agent-viewer</artifactId>
+    <artifactId>agent-lens</artifactId>
     <version>${changelist}</version>
     <packaging>hpi</packaging>
 
-    <name>Modern Agent Viewer</name>
-    <description>A modern, high-density, real-time agent and computer viewer for Jenkins featuring dynamic provider and OS categorization, visual storage gauges, uptime telemetry, and interactive diagnostic consoles.</description>
+    <name>Agent Lens</name>
+    <description>Real-time agent and node operations console featuring dynamic cloud/provider and OS categorization, visual storage gauges, dual-clock uptime telemetry, and interactive diagnostic consoles.</description>
     <url>https://github.com/jenkinsci/${project.artifactId}-plugin</url>
 
     <licenses>

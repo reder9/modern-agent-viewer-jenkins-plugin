@@ -1,12 +1,12 @@
-# Contributing to Modern Agent Viewer Plugin
+# Contributing to Agent Lens Plugin
 
-Thank you for your interest in contributing to the Modern Agent Viewer Jenkins Plugin!
+Thank you for your interest in contributing to the Agent Lens Jenkins Plugin!
 
 ## Reporting Issues
 Please report bugs and feature requests via [GitHub Issues](https://github.com/reder9/modern-agent-viewer-jenkins-plugin/issues).
 
 ## Development Setup
-This plugin is built with Maven and Java 21+ using the modern Jenkins Plugin Parent POM.
+This plugin is built with Maven and Java 21+ using the Jenkins Plugin Parent POM.
 
 ### Building Locally
 ```bash

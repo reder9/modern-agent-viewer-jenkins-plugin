@@ -36,7 +36,7 @@ jobs:
       - name: Build and Test with Maven
         shell: bash
         run: |
-          mvn -B -ntp clean verify -Dlicense.disableCheck=true -Dspotbugs.skip=true
+          mvn -B -ntp clean verify -Dlicense.disableCheck=true
 
       - name: Archive Test Results
         if: always()
@@ -70,7 +70,7 @@ jobs:
       - name: Upload HPI Artifact
         uses: actions/upload-artifact@v7
         with:
-          name: modern-agent-viewer.hpi
+          name: agent-lens.hpi
           path: target/*.hpi
 
   ci:

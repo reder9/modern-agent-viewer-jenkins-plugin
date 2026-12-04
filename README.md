@@ -1,4 +1,4 @@
-# Modern Agent Viewer Jenkins Plugin
+# Agent Lens Plugin
 
 [![CI](https://github.com/reder9/modern-agent-viewer-jenkins-plugin/actions/workflows/ci.yml/badge.svg)](https://github.com/reder9/modern-agent-viewer-jenkins-plugin/actions/workflows/ci.yml)
 [![Security Scan](https://github.com/reder9/modern-agent-viewer-jenkins-plugin/actions/workflows/jenkins-security-scan.yml/badge.svg)](https://github.com/reder9/modern-agent-viewer-jenkins-plugin/actions/workflows/jenkins-security-scan.yml)
@@ -6,34 +6,34 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 [![SpotBugs](https://img.shields.io/badge/SpotBugs-Passed-brightgreen.svg)](https://spotbugs.github.io/)
 
-Modern Agent Viewer transforms the default Jenkins agent and computer management interface into a real-time, high-density operations console.
+Agent Lens transforms the default Jenkins agent and node management interface into a real-time, high-density operations console.
 
 ---
 
-## Classic Jenkins vs. Modern Agent Viewer
+## Classic Jenkins vs. Agent Lens
 
-![Classic Jenkins vs Modern Agent Viewer Comparison](docs/images/comparison_classic_vs_modern.png)
+![Classic Jenkins vs Agent Lens Comparison](docs/images/comparison_classic_vs_modern.png)
 
-| Capability | Classic Jenkins (`/computer/`) | Modern Agent Viewer (`/agents/`) |
+| Capability | Classic Jenkins (`/computer/`) | Agent Lens (`/agents/`) |
 | :--- | :--- | :--- |
-| **Fleet Overview** | Static flat table with raw text columns | Live KPI bar (total machines, availability, active workload, idle capacity, offline alerts, storage health) |
+| **Agent Overview** | Static flat table with raw text columns | Live KPI bar (total machines, availability, active workload, idle capacity, offline alerts, storage health) |
 | **Provider & OS Visibility** | Generic `Linux (amd64)` / `Windows` text only | Automatic categorization for Docker, Kubernetes, EC2, Azure, GCP, Static, and Controller with exact OS distro, Java, and Remoting badges |
-| **Resource Telemetry** | Numeric `Free Disk Space` / `Free Swap` only | Color-coded visual Storage and RAM gauges with configurable warning/critical thresholds and temp-space tracking |
+| **Resource Telemetry** | Numeric `Free Disk Space` / `Free Swap` only | Color-coded visual Storage gauges with configurable warning/critical thresholds and temp-space tracking |
 | **Uptime & Connectivity** | Response time ping only | Dual-clock telemetry separating **Session Connected** duration from **Host OS Uptime** to spot flapping vs. stale hosts |
 | **Search, Filter & Export** | Manual browser `Ctrl+F`; no export | Instant client-side search across names, labels, IPs, and hosts, provider/OS/status filter pills, and 1-click CSV/JSON export |
-| **Diagnostics & Bulk Actions** | Click into each node individually | Inline audited **Diagnostic Console**, 1-click **Connect Helper**, bulk Offline/Online/IP copy, and modernized per-node **Agent Inspector** |
+| **Diagnostics & Bulk Actions** | Click into each node individually | Inline audited **Diagnostic Console**, 1-click **Connect Helper**, bulk Offline/Online/IP copy, and dedicated per-node **Agent Inspector** |
 
 ---
 
 ## Screenshots
 
-| Fleet Dashboard — Card Matrix View | Fleet Dashboard — High-Density Table View |
+| Agent Dashboard — Card Matrix View | Agent Dashboard — High-Density Table View |
 | :--- | :--- |
-| ![Modern Agent Viewer Card Matrix View](docs/images/dashboard-cards.png) | ![Modern Agent Viewer High-Density Table View](docs/images/dashboard-table.png) |
+| ![Agent Lens Card Matrix View](docs/images/dashboard-cards.png) | ![Agent Lens High-Density Table View](docs/images/dashboard-table.png) |
 
-| Modern Agent Inspector | Interactive Diagnostic Console |
+| Agent Node Inspector | Interactive Diagnostic Console |
 | :--- | :--- |
-| ![Modern Agent Viewer Agent Inspector](docs/images/agent-inspector.png) | ![Modern Agent Viewer Diagnostic Console](docs/images/diagnostic-console.png) |
+| ![Agent Lens Node Inspector](docs/images/agent-inspector.png) | ![Agent Lens Diagnostic Console](docs/images/diagnostic-console.png) |
 
 ---
 
@@ -49,7 +49,7 @@ Automatically inspects runtime characteristics, cloud descriptors, and class hie
 - Static / Dedicated Nodes (Permanent bare-metal / VMs via SSH, Inbound, WebSocket).
 - Controller (Built-in) (Jenkins controller node with JVM details).
 
-> **Graceful Reflection:** All cloud detectors use optional reflection. If your Jenkins instance does not have the AWS EC2 or Kubernetes plugins installed, Modern Agent Viewer compiles, loads, and runs cleanly with zero missing dependency errors.
+> **Graceful Reflection:** All cloud detectors use optional reflection. If your Jenkins instance does not have the AWS EC2 or Kubernetes plugins installed, Agent Lens compiles, loads, and runs cleanly with zero missing dependency errors.
 
 ---
 
@@ -78,7 +78,7 @@ Automatically inspects runtime characteristics, cloud descriptors, and class hie
 
 ---
 
-### 5. Modern UI/UX Experience
+### 5. High-Density UI/UX Experience
 - Visual Card Matrix: Clean card layout with gauges, provider badges, executor status chips, and quick actions.
 - High-Density Table View: Fast, sortable data table across all metrics (name, provider, OS, status, storage, uptime, connection duration, executors).
 - Instant Client-Side Search: Search across machine names, labels, hostnames, IP addresses, OS distros, and cloud instance IDs.
@@ -91,25 +91,25 @@ Automatically inspects runtime characteristics, cloud descriptors, and class hie
 - Safe Diagnostic Console: Run read-only, audited diagnostics directly over the Jenkins Remoting Channel (e.g., `df -h`, `free -m`, `uname -a`, `Get-ComputerInfo`, `Get-Process`).
 - Clustered Action Bar: Grouped actions for Tools (SSH/CLI Connect Helper, Diagnostic Console), Management (Take Offline / Bring Online), and Navigation (Refresh, Full View).
 - Universal Copy to Clipboard: 1-click clipboard copy for IP addresses, node names, and diagnostic output.
-- Backwards-Compatible Routing: Primary route `/agents`, with legacy `/fleet` redirect and classic `/computer/` transition banner.
+- Seamless Routing: Primary route `/agents`, with optional `/computer/` redirect or classic transition banner.
 
 ---
 
-### 7. Fleet Inventory Export (CSV & JSON)
+### 7. Agent Inventory Export (CSV & JSON)
 - Client-Side Filter-Aware Export: 1-click export of current filtered/sorted agent views to CSV or structured JSON.
 - Telemetry Included: Machine name, status, cloud provider, OS and architecture, IP address, hostname, used/total storage, uptime, connected session duration, active/total executors, and labels.
 - Automated API Endpoint: Direct GET `/agents/exportCsv` endpoint for external scripts, audit pipelines, and metrics aggregators.
 
 ---
 
-### 8. Bulk Fleet Operations & Floating Action Bar
+### 8. Bulk Agent Operations & Floating Action Bar
 - Multi-Select Support: Checkboxes on both Card Matrix and High-Density Table headers and rows.
 - Floating Action Bar: Dynamically appears when one or more agents are selected:
   - Take Selected Offline: Bulk mark selected agents for maintenance with a single confirmation modal and reason.
   - Bring Selected Online: Bulk return selected agents to service.
   - Copy Selected IPs: Copy newline-delimited IP addresses of all selected agents to the clipboard.
-  - Deselect All: One-click clear of active fleet selection.
-- One-Click Launch / Reconnect: Direct action button to trigger slave agent launch directly from card and table toolbars for disconnected nodes.
+  - Deselect All: One-click clear of active agent selection.
+- One-Click Launch / Reconnect: Direct action button to trigger inbound/SSH agent launch directly from card and table toolbars for disconnected nodes.
 
 ---
 
@@ -123,7 +123,7 @@ Automatically inspects runtime characteristics, cloud descriptors, and class hie
 - **Multi-Tier Identity Resolution:** Eliminates hardcoded or guessed usernames by analyzing:
   1. *SSHLauncher Credentials Reflection:* Reads authoritatively configured credentials (`StandardUsernameCredentials`) and custom SSH port directly from the launcher.
   2. *Runtime Remoting Telemetry:* Probes agent JVM `user.name` and maintains a persistent cache when agents disconnect.
-  3. *Workspace Path Heuristics:* Inters authentic user accounts from filesystem remoteFS roots (`/Users/<user>/...`, `/home/<user>/...`, `C:\Users\<user>\...`).
+  3. *Workspace Path Heuristics:* Infers authentic user accounts from filesystem remoteFS roots (`/Users/<user>/...`, `/home/<user>/...`, `C:\Users\<user>\...`).
   4. *Cloud Provider Descriptors:* Inspects AWS EC2 `RemoteAdmin` metadata and provider settings.
   5. *Intelligent OS Defaults:* Sensible fallbacks when completely unconfigured (`Administrator` on Windows, `jenkins` on Linux, `admin` on macOS).
 - **Authentic HMAC Secret Token:** Generates copy-pasteable Inbound Agent CLI and PowerShell commands with the node's authentic cryptographic `jnlpMac` token.
@@ -135,9 +135,10 @@ Automatically inspects runtime characteristics, cloud descriptors, and class hie
 
 ```yaml
 unclassified:
-  fleetLens:
+  agentLens:
     defaultViewMode: "cards"
     redirectComputerSet: false
+    modernizeComputerPages: true
     storageWarningPercent: 78
     storageCriticalPercent: 90
     autoRefreshSeconds: 15
