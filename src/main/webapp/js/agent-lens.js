@@ -1322,12 +1322,14 @@
             ${agent.canConfigure && agent.isOnline ? `
               <button class="card-cluster-btn btn-terminal-agent" data-agent="${escapeHtml(agent.name)}" title="Agent Diagnostic Console" type="button">
                 <svg class="fl-svg-icon" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>
-                <span>Console</span>
+                <span>Diagnostics</span>
               </button>
             ` : ''}
-            <a href="${computerUrl}/log" class="card-cluster-btn btn-icon-only" title="View agent log">
-              <svg class="fl-svg-icon" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
-            </a>
+            ${agent.name !== '(built-in)' ? `
+              <a href="${computerUrl}/log" class="card-cluster-btn btn-icon-only" title="View agent log">
+                <svg class="fl-svg-icon" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+              </a>
+            ` : ''}
           </div>
 
           <!-- Cluster 2: Machine Management -->
@@ -1486,9 +1488,11 @@
           ` : ''}
           <button class="footer-btn btn-connect-agent" data-agent="${escapeHtml(agent.name)}" style="padding: 2px 6px; margin-right: 4px;" title="Connect / SSH">Connect</button>
           ${agent.canConfigure && agent.isOnline ? `
-            <button class="footer-btn btn-terminal-agent" data-agent="${escapeHtml(agent.name)}" style="padding: 2px 6px; margin-right: 4px;" title="Diagnostic Console">Console</button>
+            <button class="footer-btn btn-terminal-agent" data-agent="${escapeHtml(agent.name)}" style="padding: 2px 6px; margin-right: 4px;" title="Diagnostic Console">Diagnostics</button>
           ` : ''}
-          <a href="${computerUrl}/log" class="footer-btn" style="padding: 2px 6px; margin-right: 4px;">Log</a>
+          ${agent.name !== '(built-in)' ? `
+            <a href="${computerUrl}/log" class="footer-btn" style="padding: 2px 6px; margin-right: 4px;">Log</a>
+          ` : ''}
           ${agent.canConfigure && agent.name !== '(built-in)' ? `
             ${agent.isTemporarilyOffline ?
               `<button class="footer-btn btn-toggle-online" style="padding: 2px 6px;" data-action="online" data-name="${escapeHtml(agent.name)}">Online</button>` :

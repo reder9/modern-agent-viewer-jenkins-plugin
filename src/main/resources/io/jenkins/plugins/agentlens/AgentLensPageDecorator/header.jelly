@@ -4,7 +4,7 @@
         <script src="${resURL}/plugin/agent-lens/js/agent-lens-banner.js" defer="defer" data-root-url="${rootURL}" data-redirect="${it.shouldRedirect()}"></script>
     </j:if>
     <j:if test="${it.isIndividualComputerPage()}">
-        <j:if test="${it.isModernizeComputerPages()}">
+        <j:if test="${it.shouldModernizeCurrentNodePage()}">
             <link rel="stylesheet" href="${resURL}/plugin/agent-lens/css/agent-lens.css" type="text/css" />
             <script src="${resURL}/plugin/agent-lens/js/agent-lens-node.js" type="text/javascript" data-agent-name="${it.getCurrentComputerName()}" data-root-url="${rootURL}"></script>
         </j:if>

@@ -7,8 +7,6 @@
     <l:side-panel>
       <l:tasks>
         <l:task icon="symbol-arrow-back-outline plugin-ionicons-api" href="${rootURL}/" title="${%Back to Dashboard}"/>
-        <l:task icon="symbol-server-outline plugin-ionicons-api" href="${rootURL}/computer?legacy=true" title="${%Classic Node View}"/>
-        <l:task icon="symbol-add-outline plugin-ionicons-api" href="${rootURL}/computer/new" title="${%New Node}"/>
         <l:task icon="symbol-settings-outline plugin-ionicons-api" href="${rootURL}/manage/configure" title="${%Configure System}"/>
       </l:tasks>
     </l:side-panel>
@@ -193,7 +191,7 @@
                 <circle cx="11" cy="11" r="8"></circle>
                 <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
               </svg>
-              <input type="text" id="fleet-search" class="fleet-search-input" placeholder="Search by name, label, IP, host, or container... (Press / or Ctrl+K)"/>
+              <input type="text" id="fleet-search" class="jenkins-input fleet-search-input" placeholder="Search by name, label, IP, host, or container... (Press / or Ctrl+K)"/>
               <button id="search-clear" class="search-clear-btn" style="display: none;" title="Clear search">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -203,15 +201,17 @@
             </div>
 
             <!-- Status Dropdown -->
-            <select id="filter-status" class="fleet-select">
-              <option value="ALL">All Statuses</option>
-              <option value="ONLINE">Online Only</option>
-              <option value="BUSY">Busy (Executing)</option>
-              <option value="IDLE">Idle Only</option>
-              <option value="OFFLINE">Offline Only</option>
-              <option value="TEMPORARILY_OFFLINE">Maintenance / Suspended</option>
-              <option value="STORAGE_ALERT">Storage Warning / Alert</option>
-            </select>
+            <div class="jenkins-select">
+              <select id="filter-status" class="jenkins-select__input fleet-select">
+                <option value="ALL">All Statuses</option>
+                <option value="ONLINE">Online Only</option>
+                <option value="BUSY">Busy (Executing)</option>
+                <option value="IDLE">Idle Only</option>
+                <option value="OFFLINE">Offline Only</option>
+                <option value="TEMPORARILY_OFFLINE">Maintenance / Suspended</option>
+                <option value="STORAGE_ALERT">Storage Warning / Alert</option>
+              </select>
+            </div>
 
             <!-- Layout Mode Switcher -->
             <div class="view-switcher">
@@ -236,13 +236,15 @@
                   <path d="M23 4v6h-6M1 20v-6h6M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
                 </svg>
               </button>
-              <select id="select-refresh-rate" class="fleet-select-sm">
-                <option value="0">Off</option>
-                <option value="5">5s</option>
-                <option value="15" selected="selected">15s</option>
-                <option value="30">30s</option>
-                <option value="60">60s</option>
-              </select>
+              <div class="jenkins-select">
+                <select id="select-refresh-rate" class="jenkins-select__input fleet-select-sm">
+                  <option value="0">Off</option>
+                  <option value="5">5s</option>
+                  <option value="15" selected="selected">15s</option>
+                  <option value="30">30s</option>
+                  <option value="60">60s</option>
+                </select>
+              </div>
               <span id="last-updated-text" class="last-updated-label">Updated just now</span>
             </div>
 

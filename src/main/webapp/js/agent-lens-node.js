@@ -27,7 +27,7 @@
     }
   }
 
-  if (!agentName || agentName === 'new') return;
+  if (!agentName) return;
 
   const state = {
     agentName: agentName,
@@ -35,6 +35,7 @@
     loading: !window.__AGENTLENS_PRELOADED_AGENT__,
     error: null,
     timerId: null,
+    refreshPaused: false,
     viewMode: localStorage.getItem('agentlens_node_view') || 'modern', // 'modern' or 'classic'
     refreshInterval: 15
   };
@@ -61,15 +62,70 @@
     container.className = 'agentlens-node-root';
     mainPanel.insertBefore(container, mainPanel.firstChild);
 
-    // Identify classic elements in main-panel to hide when in modern view
+    // Identify classic elements in main-panel to hide when in modern view,
+    // preserving breadcrumbBar and Jenkins 2.592+ modernized app-bar actions.
     const children = Array.from(mainPanel.children);
-    classicElements = children.filter(c => c !== container && c.id !== 'breadcrumbBar');
+    classicElements = children.filter(c =>
+      c !== container &&
+      c.id !== 'breadcrumbBar' &&
+      !c.classList.contains('jenkins-app-bar')
+    );
+
+    // Register universal copy click handler ONCE on container to prevent duplicate
+    // listeners across refreshes (which previously caused "Copied!" to stick).
+    container.addEventListener('click', function(e) {
+      const btn = e.target.closest('.btn-copy, .fl-copy-chip, .fl-copy-icon-btn, .btn-copy-code, .agent-label-pill, .btn-copy-ip, .btn-copy-ip-inline');
+      if (!btn || btn.classList.contains('copied')) return;
+      e.preventDefault();
+      e.stopPropagation();
+
+      const text = btn.getAttribute('data-copy') || btn.textContent.trim();
+      if (!text) return;
+
+      copyToClipboard(text, function() {
+        btn.classList.add('copied');
+        const textSpan = btn.querySelector('.copy-text');
+        if (textSpan) {
+          const oldText = textSpan.textContent;
+          textSpan.textContent = 'Copied!';
+          setTimeout(function() {
+            textSpan.textContent = oldText;
+            btn.classList.remove('copied');
+          }, 1800);
+        } else if (btn.classList.contains('agent-label-pill')) {
+          const oldText = btn.textContent;
+          btn.textContent = 'Copied!';
+          setTimeout(function() {
+            btn.textContent = oldText;
+            btn.classList.remove('copied');
+          }, 1800);
+        } else {
+          const originalHtml = btn.innerHTML;
+          btn.innerHTML = '<svg class="fl-svg-icon" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg><span style="font-size: 10px; margin-left: 3px;">Copied!</span>';
+          setTimeout(function() {
+            btn.innerHTML = originalHtml;
+            btn.classList.remove('copied');
+          }, 1800);
+        }
+      });
+    });
 
     applyViewMode(state.viewMode);
     fetchAgentTelemetry();
 
-    // Set auto-refresh
-    state.timerId = setInterval(fetchAgentTelemetry, state.refreshInterval * 1000);
+    // Set auto-refresh (skips when paused or a modal dialog is open)
+    state.timerId = setInterval(function() {
+      if (state.refreshPaused || isAnyModalOpen()) return;
+      fetchAgentTelemetry();
+    }, state.refreshInterval * 1000);
+  }
+
+  function isAnyModalOpen() {
+    const ids = ['node-modal-offline', 'node-modal-connect', 'node-modal-terminal'];
+    return ids.some(function(id) {
+      const el = document.getElementById(id);
+      return el && el.style.display === 'flex';
+    });
   }
 
   function applyViewMode(mode) {
@@ -99,38 +155,35 @@
 
   function fetchAgentTelemetry(callback) {
     const apiUrl = ROOT_URL + '/agents/agent?name=' + encodeURIComponent(state.agentName);
-    const xhr = new XMLHttpRequest();
-    xhr.open('GET', apiUrl, true);
-    xhr.withCredentials = true;
-    xhr.setRequestHeader('Accept', 'application/json');
-
-    xhr.onload = function() {
-      if (xhr.status >= 200 && xhr.status < 300) {
-        try {
-          const resp = JSON.parse(xhr.responseText);
-          if (resp.status === 'ok' && resp.data) {
-            state.agentData = resp.data;
-            state.loading = false;
-            state.error = null;
-            render();
-          } else {
-            state.error = resp.message || 'Unable to load agent telemetry';
-          }
-        } catch (e) {
-          state.error = 'Invalid JSON response';
+    fetch(apiUrl, {
+      method: 'GET',
+      credentials: 'same-origin',
+      headers: { 'Accept': 'application/json' }
+    })
+      .then(function(response) {
+        if (!response.ok) {
+          throw new Error('HTTP ' + response.status + ' loading agent data');
         }
-      } else {
-        state.error = 'HTTP ' + xhr.status + ' loading agent data';
-      }
-      if (callback) callback();
-    };
-
-    xhr.onerror = function() {
-      state.error = 'Network error contacting Agent Lens telemetry';
-      if (callback) callback();
-    };
-
-    xhr.send();
+        return response.json();
+      })
+      .then(function(resp) {
+        if (resp.status === 'ok' && resp.data) {
+          state.agentData = resp.data;
+          state.loading = false;
+          state.error = null;
+          if (!isAnyModalOpen()) {
+            render();
+          }
+        } else {
+          state.error = resp.message || 'Unable to load agent telemetry';
+        }
+      })
+      .catch(function(err) {
+        state.error = (err && err.message) ? err.message : 'Network error contacting Agent Lens telemetry';
+      })
+      .finally(function() {
+        if (callback) callback();
+      });
   }
 
   function render() {
@@ -286,10 +339,12 @@
                     Diagnostics
                   </button>
                 ` : ''}
-                <a href="${computerUrl}/log" class="jenkins-button jenkins-button--tertiary" title="View agent logs">
-                  <svg class="fl-svg-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
-                  Agent Log
-                </a>
+                ${agent.name !== '(built-in)' ? `
+                  <a href="${computerUrl}/log" class="jenkins-button jenkins-button--tertiary" title="View agent logs">
+                    <svg class="fl-svg-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+                    Agent Log
+                  </a>
+                ` : ''}
               </div>
 
               <!-- Cluster 2: Machine Management -->
@@ -317,7 +372,12 @@
                 <button class="jenkins-button jenkins-button--tertiary btn-icon-only" id="btn-node-refresh" type="button" title="Refresh live telemetry">
                   <svg class="spin-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6"></path><path d="M1 20v-6h6"></path><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
                 </button>
-                <a href="${ROOT_URL}/agents?search=${encodeURIComponent(agent.name)}" class="jenkins-button jenkins-button--tertiary btn-icon-only" title="Open full agent view">
+                <button class="jenkins-button jenkins-button--tertiary btn-icon-only" id="btn-node-pause-refresh" type="button" title="${state.refreshPaused ? 'Resume auto-refresh' : 'Pause auto-refresh'}">
+                  ${state.refreshPaused
+                    ? '<svg class="fl-svg-icon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>'
+                    : '<svg class="fl-svg-icon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>'}
+                </button>
+                <a href="${ROOT_URL}/agents?search=${encodeURIComponent(agent.name)}" class="jenkins-button jenkins-button--tertiary btn-icon-only" title="View in Agent Lens fleet overview">
                   <svg class="fl-svg-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
                 </a>
               </div>
@@ -325,13 +385,16 @@
           </div>
         </div>
 
-        ${agent.isTemporarilyOffline ? `
+        ${(agent.isTemporarilyOffline || (agent.isOffline && (agent.offlineCauseReason || agent.offlineCause))) ? `
           <div class="agent-offline-reason-banner" style="margin: 16px 0 0;">
             <svg class="fl-svg-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
-            <div class="offline-reason-content">
-              <span class="offline-reason-label">MAINTENANCE IN PROGRESS</span>
+            <div class="offline-reason-content" style="flex:1;">
+              <span class="offline-reason-label">${agent.isTemporarilyOffline ? 'TEMPORARILY OFFLINE' : 'AGENT OFFLINE'}</span>
               <span class="offline-reason-text">${escapeHtml(agent.offlineCauseReason || agent.offlineCause || 'Marked offline for maintenance')}</span>
             </div>
+            ${agent.isTemporarilyOffline && agent.canConfigure && agent.name !== '(built-in)' ? `
+              <button class="jenkins-button jenkins-button--tertiary" id="btn-action-update-reason" type="button" style="margin-left:auto;">Update Reason</button>
+            ` : ''}
           </div>
         ` : ''}
       </div>
@@ -759,14 +822,20 @@ Remoting channel encrypted, executions are audited to Jenkins system logs.</div>
     container.querySelector('#btn-view-classic')?.addEventListener('click', () => applyViewMode('classic'));
     container.querySelector('#btn-view-modern')?.addEventListener('click', () => applyViewMode('modern'));
 
+    // Remove any previously hoisted modals from prior refreshes to avoid duplicate
+    // hidden divs and broken Close/X bindings.
+    document.querySelectorAll('body > #node-modal-connect, body > #node-modal-terminal').forEach(function(old) {
+      old.remove();
+    });
+
     // Connect Modal
     const connectModal = container.querySelector('#node-modal-connect');
     if (connectModal && connectModal.parentNode !== document.body) {
       document.body.appendChild(connectModal);
     }
     const connectBtn = container.querySelector('#btn-node-connect');
-    const connectCloseBtn = document.getElementById('node-connect-close-btn');
-    const connectDoneBtn = document.getElementById('node-connect-done-btn');
+    const connectCloseBtn = connectModal ? connectModal.querySelector('#node-connect-close-btn') : null;
+    const connectDoneBtn = connectModal ? connectModal.querySelector('#node-connect-done-btn') : null;
 
     function openConnectModal() {
       if (connectModal) connectModal.style.display = 'flex';
@@ -808,18 +877,18 @@ Remoting channel encrypted, executions are audited to Jenkins system logs.</div>
       document.body.appendChild(terminalModal);
     }
     const terminalBtn = container.querySelector('#btn-node-terminal');
-    const terminalCloseBtn = document.getElementById('node-terminal-close-btn');
-    const terminalDoneBtn = document.getElementById('node-terminal-done-btn');
-    const terminalInput = document.getElementById('node-terminal-input');
-    const terminalRunBtn = document.getElementById('node-terminal-run-btn');
-    const terminalViewport = document.getElementById('node-terminal-viewport');
-    const terminalStatusText = document.getElementById('node-terminal-status-text');
-    const terminalExitBadge = document.getElementById('node-terminal-exit-badge');
-    const terminalDuration = document.getElementById('node-terminal-duration');
-    const terminalCopyBtn = document.getElementById('node-terminal-copy-btn');
-    const terminalClearBtn = document.getElementById('node-terminal-clear-btn');
-    const terminalPresetsContainer = document.getElementById('node-terminal-presets');
-    const connectOpenTerminalBtn = document.getElementById('node-connect-open-terminal-btn');
+    const terminalCloseBtn = terminalModal ? terminalModal.querySelector('#node-terminal-close-btn') : null;
+    const terminalDoneBtn = terminalModal ? terminalModal.querySelector('#node-terminal-done-btn') : null;
+    const terminalInput = terminalModal ? terminalModal.querySelector('#node-terminal-input') : null;
+    const terminalRunBtn = terminalModal ? terminalModal.querySelector('#node-terminal-run-btn') : null;
+    const terminalViewport = terminalModal ? terminalModal.querySelector('#node-terminal-viewport') : null;
+    const terminalStatusText = terminalModal ? terminalModal.querySelector('#node-terminal-status-text') : null;
+    const terminalExitBadge = terminalModal ? terminalModal.querySelector('#node-terminal-exit-badge') : null;
+    const terminalDuration = terminalModal ? terminalModal.querySelector('#node-terminal-duration') : null;
+    const terminalCopyBtn = terminalModal ? terminalModal.querySelector('#node-terminal-copy-btn') : null;
+    const terminalClearBtn = terminalModal ? terminalModal.querySelector('#node-terminal-clear-btn') : null;
+    const terminalPresetsContainer = terminalModal ? terminalModal.querySelector('#node-terminal-presets') : null;
+    const connectOpenTerminalBtn = connectModal ? connectModal.querySelector('#node-connect-open-terminal-btn') : null;
 
     function openTerminalModal() {
       if (!terminalModal) return;
@@ -884,81 +953,84 @@ Remoting channel encrypted, executions are audited to Jenkins system logs.</div>
         terminalViewport.scrollTop = terminalViewport.scrollHeight;
       }
 
-      const xhr = new XMLHttpRequest();
-      xhr.open('POST', ROOT_URL + '/agents/executeDiagnostic', true);
-      xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
-
-      // Crumb support
+      const headers = { 'Content-Type': 'application/x-www-form-urlencoded' };
       const crumbHeader = document.querySelector('head')?.getAttribute('data-crumb-header') ||
                           (window.crumb && window.crumb.fieldName);
       const crumbValue = document.querySelector('head')?.getAttribute('data-crumb-value') ||
                          (window.crumb && window.crumb.value);
       if (crumbHeader && crumbValue) {
-        xhr.setRequestHeader(crumbHeader, crumbValue);
+        headers[crumbHeader] = crumbValue;
       }
 
       const payload = 'name=' + encodeURIComponent(state.agentName) +
                       '&command=' + encodeURIComponent(command) +
                       '&timeout=20';
 
-      xhr.onload = function() {
-        if (terminalRunBtn) terminalRunBtn.disabled = false;
-        if (terminalInput) {
-          terminalInput.disabled = false;
-          terminalInput.focus();
-        }
-
-        try {
-          const res = JSON.parse(xhr.responseText);
-          const data = res.data || res;
-          if (res.status === 'ok' || data.status === 'ok') {
-            const out = data.output !== undefined ? data.output : (res.output ? res.output : '(No output returned)');
-            if (terminalViewport) {
-              terminalViewport.textContent += out + (out.endsWith('\n') ? '' : '\n');
-            }
-            const exitCode = data.exitCode !== undefined ? data.exitCode : res.exitCode;
-            if (terminalExitBadge && exitCode !== undefined) {
-              terminalExitBadge.textContent = 'Exit: ' + exitCode;
-              terminalExitBadge.className = 'terminal-exit-badge ' + (exitCode === 0 ? 'terminal-exit-success' : 'terminal-exit-error');
-              terminalExitBadge.style.display = 'inline-block';
-            }
-            const durationMs = data.durationMs !== undefined ? data.durationMs : res.durationMs;
-            if (terminalDuration && durationMs !== undefined) {
-              terminalDuration.textContent = durationMs + 'ms';
-              terminalDuration.style.display = 'inline-block';
-            }
-            if (terminalStatusText) {
-              terminalStatusText.textContent = (data.timedOut || res.timedOut) ? 'Timed out after 20s' : 'Done';
-            }
-          } else {
-            if (terminalViewport) {
-              terminalViewport.textContent += '[Error: ' + (data.message || res.message || 'Execution failed') + ']\n';
-            }
-            if (terminalStatusText) terminalStatusText.textContent = 'Error';
+      fetch(ROOT_URL + '/agents/executeDiagnostic', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: headers,
+        body: payload
+      })
+        .then(function(response) {
+          return response.text().then(function(text) {
+            return { status: response.status, text: text };
+          });
+        })
+        .then(function(result) {
+          if (terminalRunBtn) terminalRunBtn.disabled = false;
+          if (terminalInput) {
+            terminalInput.disabled = false;
+            terminalInput.focus();
           }
-        } catch (err) {
+          try {
+            const res = JSON.parse(result.text);
+            const data = res.data || res;
+            if (res.status === 'ok' || data.status === 'ok') {
+              const out = data.output !== undefined ? data.output : (res.output ? res.output : '(No output returned)');
+              if (terminalViewport) {
+                terminalViewport.textContent += out + (out.endsWith('\n') ? '' : '\n');
+              }
+              const exitCode = data.exitCode !== undefined ? data.exitCode : res.exitCode;
+              if (terminalExitBadge && exitCode !== undefined) {
+                terminalExitBadge.textContent = 'Exit: ' + exitCode;
+                terminalExitBadge.className = 'terminal-exit-badge ' + (exitCode === 0 ? 'terminal-exit-success' : 'terminal-exit-error');
+                terminalExitBadge.style.display = 'inline-block';
+              }
+              const durationMs = data.durationMs !== undefined ? data.durationMs : res.durationMs;
+              if (terminalDuration && durationMs !== undefined) {
+                terminalDuration.textContent = durationMs + 'ms';
+                terminalDuration.style.display = 'inline-block';
+              }
+              if (terminalStatusText) {
+                terminalStatusText.textContent = (data.timedOut || res.timedOut) ? 'Timed out after 20s' : 'Done';
+              }
+            } else {
+              if (terminalViewport) {
+                terminalViewport.textContent += '[Error: ' + (data.message || res.message || 'Execution failed') + ']\n';
+              }
+              if (terminalStatusText) terminalStatusText.textContent = 'Error';
+            }
+          } catch (err) {
+            if (terminalViewport) {
+              terminalViewport.textContent += '[Execution error: HTTP ' + result.status + ']\n';
+            }
+            if (terminalStatusText) terminalStatusText.textContent = 'Failed';
+          }
+          if (terminalViewport) terminalViewport.scrollTop = terminalViewport.scrollHeight;
+        })
+        .catch(function() {
+          if (terminalRunBtn) terminalRunBtn.disabled = false;
+          if (terminalInput) {
+            terminalInput.disabled = false;
+            terminalInput.focus();
+          }
           if (terminalViewport) {
-            terminalViewport.textContent += '[Execution error: HTTP ' + xhr.status + ']\n';
+            terminalViewport.textContent += '[Network error connecting to Jenkins controller]\n';
+            terminalViewport.scrollTop = terminalViewport.scrollHeight;
           }
-          if (terminalStatusText) terminalStatusText.textContent = 'Failed';
-        }
-        if (terminalViewport) terminalViewport.scrollTop = terminalViewport.scrollHeight;
-      };
-
-      xhr.onerror = function() {
-        if (terminalRunBtn) terminalRunBtn.disabled = false;
-        if (terminalInput) {
-          terminalInput.disabled = false;
-          terminalInput.focus();
-        }
-        if (terminalViewport) {
-          terminalViewport.textContent += '[Network error connecting to Jenkins controller]\n';
-          terminalViewport.scrollTop = terminalViewport.scrollHeight;
-        }
-        if (terminalStatusText) terminalStatusText.textContent = 'Network Error';
-      };
-
-      xhr.send(payload);
+          if (terminalStatusText) terminalStatusText.textContent = 'Network Error';
+        });
     }
 
     terminalBtn?.addEventListener('click', openTerminalModal);
@@ -968,9 +1040,6 @@ Remoting channel encrypted, executions are audited to Jenkins system logs.</div>
     });
     terminalCloseBtn?.addEventListener('click', closeTerminalModal);
     terminalDoneBtn?.addEventListener('click', closeTerminalModal);
-    terminalModal?.addEventListener('click', function(e) {
-      if (e.target === terminalModal) closeTerminalModal();
-    });
 
     terminalPresetsContainer?.addEventListener('click', function(e) {
       const pill = e.target.closest('.terminal-preset-pill');
@@ -1010,45 +1079,7 @@ Remoting channel encrypted, executions are audited to Jenkins system logs.</div>
       });
     });
 
-    // Universal copy handler
-    container.addEventListener('click', function(e) {
-      const btn = e.target.closest('.btn-copy, .fl-copy-chip, .fl-copy-icon-btn, .btn-copy-code, .agent-label-pill, .btn-copy-ip, .btn-copy-ip-inline');
-      if (!btn) return;
-      e.preventDefault();
-      e.stopPropagation();
-
-      const text = btn.getAttribute('data-copy') || btn.textContent.trim();
-      if (!text) return;
-
-      copyToClipboard(text, function() {
-        btn.classList.add('copied');
-        const textSpan = btn.querySelector('.copy-text');
-        if (textSpan) {
-          const oldText = textSpan.textContent;
-          textSpan.textContent = 'Copied!';
-          setTimeout(function() {
-            textSpan.textContent = oldText;
-            btn.classList.remove('copied');
-          }, 1800);
-        } else if (btn.classList.contains('agent-label-pill')) {
-          const oldText = btn.textContent;
-          btn.textContent = 'Copied!';
-          setTimeout(function() {
-            btn.textContent = oldText;
-            btn.classList.remove('copied');
-          }, 1800);
-        } else {
-          const originalHtml = btn.innerHTML;
-          btn.innerHTML = '<svg class="fl-svg-icon" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg><span style="font-size: 10px; margin-left: 3px;">Copied!</span>';
-          setTimeout(function() {
-            btn.innerHTML = originalHtml;
-            btn.classList.remove('copied');
-          }, 1800);
-        }
-      });
-    });
-
-    // Refresh button
+    // Refresh & Pause buttons
     const refreshBtn = container.querySelector('#btn-node-refresh');
     if (refreshBtn) {
       refreshBtn.addEventListener('click', function() {
@@ -1056,6 +1087,14 @@ Remoting channel encrypted, executions are audited to Jenkins system logs.</div>
         fetchAgentTelemetry(function() {
           refreshBtn.classList.remove('spinning');
         });
+      });
+    }
+    const pauseBtn = container.querySelector('#btn-node-pause-refresh');
+    if (pauseBtn) {
+      pauseBtn.addEventListener('click', function() {
+        state.refreshPaused = !state.refreshPaused;
+        showToast(state.refreshPaused ? 'Auto-refresh paused' : 'Auto-refresh resumed', 'info');
+        render();
       });
     }
 
@@ -1110,6 +1149,14 @@ Remoting channel encrypted, executions are audited to Jenkins system logs.</div>
 
     container.querySelector('#btn-action-offline')?.addEventListener('click', () => openModal(true));
     container.querySelector('#btn-action-online')?.addEventListener('click', () => openModal(false));
+    container.querySelector('#btn-action-update-reason')?.addEventListener('click', () => {
+      openModal(true);
+      if (modalTitle) modalTitle.textContent = 'Update Offline Reason for ' + state.agentName;
+      if (modalConfirmBtn) modalConfirmBtn.textContent = 'Update Reason';
+      if (modalReason && state.agentData) {
+        modalReason.value = state.agentData.offlineCauseReason || state.agentData.offlineCause || '';
+      }
+    });
     modalCloseBtn?.addEventListener('click', closeModal);
     modalCancelBtn?.addEventListener('click', closeModal);
 
@@ -1132,36 +1179,36 @@ Remoting channel encrypted, executions are audited to Jenkins system logs.</div>
       modalConfirmBtn.textContent = targetIsOffline ? 'Taking Offline...' : 'Bringing Online...';
 
       const reason = modalReason ? modalReason.value.trim() : '';
-      const xhr = new XMLHttpRequest();
-      xhr.open('POST', ROOT_URL + '/agents/toggleOffline', true);
-      xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
-
-      // Crumb support
+      const headers = { 'Content-Type': 'application/x-www-form-urlencoded' };
       const crumbHeader = document.querySelector('head')?.getAttribute('data-crumb-header') ||
                           (window.crumb && window.crumb.fieldName);
       const crumbValue = document.querySelector('head')?.getAttribute('data-crumb-value') ||
                          (window.crumb && window.crumb.value);
       if (crumbHeader && crumbValue) {
-        xhr.setRequestHeader(crumbHeader, crumbValue);
+        headers[crumbHeader] = crumbValue;
       }
 
       const payload = 'name=' + encodeURIComponent(state.agentName) +
                       '&offline=' + targetIsOffline +
                       '&reason=' + encodeURIComponent(reason);
 
-      xhr.onload = function() {
-        modalConfirmBtn.disabled = false;
-        closeModal();
-        fetchAgentTelemetry();
-      };
-
-      xhr.onerror = function() {
-        modalConfirmBtn.disabled = false;
-        alert('Error updating agent state');
-        closeModal();
-      };
-
-      xhr.send(payload);
+      fetch(ROOT_URL + '/agents/toggleOffline', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: headers,
+        body: payload
+      })
+        .then(function(response) {
+          if (!response.ok) throw new Error('HTTP ' + response.status);
+          modalConfirmBtn.disabled = false;
+          closeModal();
+          fetchAgentTelemetry();
+        })
+        .catch(function() {
+          modalConfirmBtn.disabled = false;
+          showToast('Error updating agent state', 'error');
+          closeModal();
+        });
     }
 
     modalConfirmBtn?.addEventListener('click', confirmToggle);
